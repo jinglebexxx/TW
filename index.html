@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北海道自駕之旅 - Hokkaido Trip</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #E3F2FD; } /* 延伸冰雪藍底色 */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .glass-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(10px); }
+        .tab-active { color: #1E88E5; border-bottom: 3px solid #1E88E5; }
+        .curved-top { border-radius: 30px 30px 0 0; margin-top: -30px; position: relative; z-index: 10; }
+    </style>
+</head>
+<body class="max-w-md mx-auto shadow-2xl min-h-screen pb-20">
+
+<div id="app" v-cloak>
+    <header class="relative w-full h-[250px] overflow-hidden">
+        <img src="ＸＸＸ" alt="Family Trip Banner" class="w-full h-full object-cover">
+        
+        <nav class="absolute bottom-10 right-4 flex space-x-2 bg-white/60 p-2 rounded-2xl backdrop-blur-md">
+            <button @click="currentTab = 'itinerary'" :class="{'text-blue-600': currentTab === 'itinerary'}" class="p-2"><i data-lucide="map-pin"></i></button>
+            <button @click="currentTab = 'info'" :class="{'text-blue-600': currentTab === 'info'}" class="p-2"><i data-lucide="info"></i></button>
+            <button @click="currentTab = 'shopping'" :class="{'text-blue-600': currentTab === 'shopping'}" class="p-2"><i data-lucide="shopping-basket"></i></button>
+            <button @click="currentTab = 'expenses'" :class="{'text-blue-600': currentTab === 'expenses'}" class="p-2"><i data-lucide="banknote"></i></button>
+        </nav>
+    </header>
+
+    <main class="bg-[#F8FBFF] min-h-screen curved-top px-4 pt-6">
+        
+        <section v-if="currentTab === 'itinerary'">
+            <div class="bg-blue-50 p-3 rounded-xl mb-4 flex items-center justify-between border border-blue-100">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="cloud-snow" class="text-blue-400"></i>
+                    <div>
+                        <p class="text-xs text-gray-500">札幌市</p>
+                        <p class="text-lg font-bold text-gray-700">-2°C <span class="text-sm font-normal">體感 -5°C</span></p>
+                    </div>
+                </div>
+                <span class="text-xs bg-white px-2 py-1 rounded-full text-blue-500">下雪中</span>
+            </div>
+
+            <div class="flex overflow-x-auto gap-4 mb-6 hide-scrollbar py-2">
+                <div v-for="day in days" :key="day.date" 
+                     @click="selectedDate = day.date"
+                     :class="selectedDate === day.date ? 'bg-blue-500 text-white' : 'bg-white text-gray-400'"
+                     class="flex-shrink-0 w-16 h-20 rounded-2xl flex flex-col items-center justify-center shadow-sm transition-all cursor-pointer">
+                    <span class="text-xs font-bold">{{ day.weekday }}</span>
+                    <span class="text-xl font-bold">{{ day.dayNum }}</span>
+                </div>
+            </div>
+
+            <div id="itinerary-list" class="space-y-4">
+                <div v-for="(item, index) in filteredItinerary" :key="item.id" class="relative">
+                    <div v-if="index > 0" class="flex items-center gap-2 my-2 ml-8 text-xs text-gray-400">
+                        <i data-lucide="car" class="w-4"></i>
+                        <span>{{ item.travelTime || '20 min' }}</span>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-blue-50 group">
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] px-2 py-1 rounded bg-blue-100 text-blue-600 mb-2 inline-block">{{ item.category }}</span>
+                            <button @click="openGoogleMaps(item.address)" class="text-blue-400"><i data-lucide="navigation"></i></button>
+                        </div>
+                        <h4 class="font-bold text-gray-800">{{ item.name }}</h4>
+                        <p class="text-xs text-gray-500 mt-1"><i data-lucide="clock" class="inline w-3 mr-1"></i>{{ item.time }}</p>
+                        <p v-if="item.note" class="text-xs text-gray-400 mt-2 bg-gray-50 p-2 rounded-lg italic">"{{ item.note }}"</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section v-if="currentTab === 'info'" class="space-y-6 pb-10">
+            <h3 class="text-xl font-bold text-blue-800 border-l-4 border-blue-500 pl-2">旅遊工具箱</h3>
+            
+            <div class="bg-white p-4 rounded-2xl shadow-sm">
+                <p class="text-sm font-bold mb-3">匯率換算 (JPY ➡ TWD)</p>
+                <div class="flex items-center gap-2">
+                    <input v-model="jpyInput" type="number" class="w-full p-2 border rounded-xl" placeholder="日幣 (¥)">
+                    <i data-lucide="arrow-right-left"></i>
+                    <div class="w-full p-2 bg-blue-50 rounded-xl font-bold text-blue-600">
+                        NT$ {{ (jpyInput * 0.21).toFixed(0) }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-5 rounded-3xl shadow-lg">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-xs opacity-80 underline">去程航班 2/6</span>
+                    <span class="font-mono text-sm">BR116</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <div class="text-center">
+                        <p class="text-3xl font-bold">TPE</p>
+                        <p class="text-xs opacity-80">09:30</p>
+                    </div>
+                    <i data-lucide="plane" class="rotate-90"></i>
+                    <div class="text-center">
+                        <p class="text-3xl font-bold">CTS</p>
+                        <p class="text-xs opacity-80">14:05</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section v-if="currentTab === 'shopping' || currentTab === 'expenses'" class="text-center py-20">
+            <i data-lucide="construction" class="mx-auto mb-4 w-12 h-12 text-blue-200"></i>
+            <p class="text-gray-400">正在準備您的 {{ currentTab === 'shopping' ? '購物' : '記帳' }} 功能...</p>
+        </section>
+
+    </main>
+
+    <button class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl active:scale-95 transition-transform">
+        <i data-lucide="plus"></i>
+    </button>
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const currentTab = ref('itinerary');
+            const selectedDate = ref('Fri 6');
+            const jpyInput = ref(0);
+
+            const days = [
+                { weekday: 'Fri', dayNum: '6', date: 'Fri 6' },
+                { weekday: 'Sat', dayNum: '7', date: 'Sat 7' },
+                { weekday: 'Sun', dayNum: '8', date: 'Sun 8' },
+                { weekday: 'Mon', dayNum: '9', date: 'Mon 9' },
+                { weekday: 'Tue', dayNum: '10', date: 'Tue 10' }
+            ];
+
+            const itinerary = ref([
+                { id: 1, date: 'Fri 6', category: '航班', name: '桃園國際機場 (TPE)', time: '09:30', address: 'Taoyuan Airport', note: '提早2小時報到' },
+                { id: 2, date: 'Fri 6', category: '住宿', name: '札幌王子大飯店', time: '16:00', address: 'Sapporo Prince Hotel', note: 'Check-in', travelTime: '55 min' },
+                { id: 3, date: 'Fri 6', category: '美食', name: '成吉思汗烤肉', time: '19:00', address: 'Susukino', note: '必吃羊肉', travelTime: '15 min' }
+            ]);
+
+            const filteredItinerary = computed(() => {
+                return itinerary.value.filter(item => item.date === selectedDate.value);
+            });
+
+            const openGoogleMaps = (address) => {
+                window.open(https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}, '_blank');
+            };
+
+            onMounted(() => {
+                lucide.createIcons(); // 渲染圖示
+                
+                // 實作拖曳功能
+                const el = document.getElementById('itinerary-list');
+                if (el) {
+                    Sortable.create(el, { animation: 150 });
+                }
+            });
+
+            return { currentTab, days, selectedDate, filteredItinerary, jpyInput, openGoogleMaps };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
